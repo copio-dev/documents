@@ -8,6 +8,10 @@ export class CopioAddEditDialog extends LitElement {
   #scannerInitialized = false;
   #scannerDraftPages = [];
   #pendingApplyPromise = null;
+  // Resolves when an in-flight sl-dialog hide animation finishes (see #waitForPendingHide)
+  #hideDone = null;
+  #resolveHideDone = null;
+  #reopenPending = false;
 
   createRenderRoot() {
     return this;
@@ -253,9 +257,49 @@ export class CopioAddEditDialog extends LitElement {
     }
   };
 
+  #handleHideStart = (event) => {
+    if (event.target !== event.currentTarget) return;
+    this.#hideDone = new Promise((resolve) => {
+      this.#resolveHideDone = resolve;
+    });
+  };
+
+  /**
+   * Shoelace's sl-dialog must not be shown while its hide animation is still running:
+   * show() sets open=true, but the in-flight hide then finishes and sets the panel
+   * hidden, leaving the dialog open=true yet invisible. Every later show() is then a
+   * no-op, so the URL says #/add (or /edit) while the home screen is displayed.
+   * Wait for any in-progress hide to finish before (re)opening.
+   */
+  async #waitForPendingHide() {
+    if (!this.#hideDone) return;
+    this.#reopenPending = true;
+    try {
+      await this.#hideDone;
+    } finally {
+      this.#reopenPending = false;
+    }
+  }
+
   #handleHide = (event) => {
     if (event.target !== event.currentTarget) return;
-    
+    const resolveHideDone = this.#resolveHideDone;
+    this.#hideDone = null;
+    this.#resolveHideDone = null;
+    try {
+      // Stale after-hide (dialog re-opened meanwhile): don't wipe the form or navigate away
+      if (event.currentTarget.open) return;
+      this.#resetForm();
+      // If we're about to re-open, the route still belongs to us — don't navigate home
+      if (!this.#reopenPending) {
+        this.dispatchEvent(new CustomEvent('dialog:close', { bubbles: true, composed: false }));
+      }
+    } finally {
+      resolveHideDone?.();
+    }
+  };
+
+  #resetForm() {
     this.#clearValidation();
     const inputId = this.querySelector('.dialog-add-edit-input-id');
     const inputName = this.querySelector('.dialog-add-edit-input-name');
@@ -279,9 +323,7 @@ export class CopioAddEditDialog extends LitElement {
     if (scanner && typeof scanner.clear === 'function') {
       scanner.clear().catch(() => {});
     }
-    
-    this.dispatchEvent(new CustomEvent('dialog:close', { bubbles: true, composed: false }));
-  };
+  }
 
   #handleKeydown = (e) => {
     if (e.key !== 'Enter') return;
@@ -309,8 +351,11 @@ export class CopioAddEditDialog extends LitElement {
     this.#handleSave();
   };
 
-  async open({ openScanner = false } = {}) {
+  async open({ openScanner = false, isCurrent = () => true } = {}) {
     await this.updateComplete;
+    if (this.#hideDone) await this.#waitForPendingHide();
+    // Route changed while we were waiting — don't show on the wrong screen
+    if (!isCurrent()) return;
     this.#initScanner();
     this.#clearValidation();
     const dialog = this.querySelector('.dialog-add-edit');
@@ -318,6 +363,19 @@ export class CopioAddEditDialog extends LitElement {
 
     const copioImages = this.querySelector('copio-images');
     const scanner = this.querySelector('copio-scanner');
+
+    // Always start a fresh draft. Don't rely on the previous close having reset these:
+    // if an edit dialog was re-opened as "add" mid-close, a leftover id would make
+    // the new document overwrite the one that was being edited.
+    const inputId = this.querySelector('.dialog-add-edit-input-id');
+    const inputName = this.querySelector('.dialog-add-edit-input-name');
+    const inputTags = this.querySelector('.dialog-add-edit-input-tags');
+    if (inputId) inputId.value = '';
+    if (inputName) inputName.value = '';
+    if (inputTags) {
+      inputTags.tags = [];
+      inputTags.draft = '';
+    }
 
     if (copioImages) {
       copioImages.images = [];
@@ -336,8 +394,14 @@ export class CopioAddEditDialog extends LitElement {
     this.querySelector('.dialog-add-edit-input-name')?.focus();
   }
 
-  async openEdit(id, name, pages, tags = [], sharedCounts = {}) {
+  async openEdit(id, name, pages, tags = [], sharedCounts = {}, { isCurrent = () => true } = {}) {
     await this.updateComplete;
+    if (!customElements.get('copio-images')) {
+      await customElements.whenDefined('copio-images');
+    }
+    if (this.#hideDone) await this.#waitForPendingHide();
+    // Bail before touching any inputs if the route moved on while we were waiting
+    if (!isCurrent()) return;
     this.#initScanner();
     this.#clearValidation();
     const dialog = this.querySelector('.dialog-add-edit');
@@ -362,7 +426,6 @@ export class CopioAddEditDialog extends LitElement {
     }
     this.#scannerDraftPages = [];
 
-    await customElements.whenDefined('copio-images');
     if (copioImages) {
       copioImages.sharedCounts = sharedCounts || {};
       copioImages.images = pages.map(({ id, src, originalSrc, edits, exif, type, name, content }) => ({
@@ -483,6 +546,7 @@ export class CopioAddEditDialog extends LitElement {
         label="Add / Edit Document"
         class="dialog-add-edit"
         style="--width: min(96%, 640px)"
+        @sl-hide=${this.#handleHideStart}
         @sl-after-hide=${this.#handleHide}
         @keydown=${this.#handleKeydown}
       >

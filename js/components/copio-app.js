@@ -8,12 +8,16 @@ import { SyncManager } from '../services/sync-service.js';
 import { notify } from '../services/notify.js';
 import { terminateOcrWorker } from '../services/ocr-service.js';
 
+const ADD_EDIT_ROUTES = new Set(['add', 'scan', 'doc-edit']);
+
 export class CopioApp extends LitElement {
   #syncManager = null;
   #unsubscribeRouter = null;
   #repoUnsubscribe = null;
   #handoffSessionDocId = null;
   #handoffSaveChain = Promise.resolve();
+  // Incremented on every route change so async dialog opens can detect they are stale
+  #routeSeq = 0;
   #handleWindowHashChange = () => this.#syncMobileHandoffMode();
 
   static properties = {
@@ -49,8 +53,9 @@ export class CopioApp extends LitElement {
     // Bridge repository reactivity to Lit
     this.#repoUnsubscribe = this.docRepo.subscribe(() => {
       this.#refreshDocs();
-      const currentPath = router.getHashPath();
-      if (currentPath.startsWith('/doc/')) {
+      // Refresh the carousel when its doc changes. Never re-run the edit route here:
+      // that re-opened the edit dialog mid-save (and clobbered in-progress edits).
+      if (router.currentRoute?.name === 'doc-view' && router.getHashPath() === router.currentRoute.path) {
         router.handleRoute();
       }
     });
@@ -108,7 +113,7 @@ export class CopioApp extends LitElement {
     if (peerId) {
       history.replaceState({}, '', window.location.pathname);
       router.navigate(`/sync/${peerId}`);
-    } else if (!this.mobileHandoffHash) {
+    } else if (!this.mobileHandoffHash && this.#routeSeq === 0) {
       router.handleRoute();
     }
   }
@@ -152,24 +157,32 @@ export class CopioApp extends LitElement {
   }
 
   async #handleRouteChange({ name, params }) {
+    const seq = ++this.#routeSeq;
+    const isCurrent = () => seq === this.#routeSeq;
+
     if (name !== 'doc-view') {
       this.showCarousel = false;
+    }
+
+    // Keep the add/edit dialog in sync with the URL (e.g. browser back from #/add)
+    if (!ADD_EDIT_ROUTES.has(name)) {
+      this.#closeAddEditDialog();
     }
 
     switch (name) {
       case 'home':
         break;
       case 'scan':
-        await this.#openAddDialog({ openScanner: true });
+        await this.#openAddDialog({ openScanner: true, isCurrent });
         break;
       case 'add':
-        await this.#openAddDialog();
+        await this.#openAddDialog({ isCurrent });
         break;
       case 'doc-view':
         this.#loadCarouselDoc(params.id);
         break;
       case 'doc-edit':
-        await this.#loadEditDoc(params.id);
+        await this.#loadEditDoc(params.id, isCurrent);
         break;
       case 'sync-host':
         await this.#startSyncHost();
@@ -183,6 +196,11 @@ export class CopioApp extends LitElement {
   async #openAddDialog(options = {}) {
     const dialog = this.querySelector('copio-add-edit-dialog');
     if (dialog) await dialog.open(options);
+  }
+
+  #closeAddEditDialog() {
+    const slDialog = this.querySelector('copio-add-edit-dialog .dialog-add-edit');
+    if (slDialog?.open) slDialog.hide();
   }
 
   handleAddNew() {
@@ -220,14 +238,15 @@ export class CopioApp extends LitElement {
   }
 
   handleAddEditHide() {
-    if (router.getHashPath() !== '/') {
+    // Only leave the route if it still belongs to this dialog (don't clobber e.g. /sync)
+    if (ADD_EDIT_ROUTES.has(router.currentRoute?.name) && router.getHashPath() !== '/') {
       router.navigate('/');
     }
   }
 
-  async #loadEditDoc(id) {
+  async #loadEditDoc(id, isCurrent = () => true) {
     const doc = this.docRepo.getDocSync(id) || await this.docRepo.getDoc(id);
-    if (!doc) return;
+    if (!doc || !isCurrent()) return;
     const sharedCounts = {};
     for (const p of doc.pages || []) {
       if (p?.id) {
@@ -235,7 +254,7 @@ export class CopioApp extends LitElement {
       }
     }
     const dialog = this.querySelector('copio-add-edit-dialog');
-    if (dialog) await dialog.openEdit(id, doc.name, doc.pages, doc.tags || [], sharedCounts);
+    if (dialog) await dialog.openEdit(id, doc.name, doc.pages, doc.tags || [], sharedCounts, { isCurrent });
   }
 
   async #startSyncHost() {
