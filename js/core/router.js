@@ -16,8 +16,11 @@ export class SimpleRouter {
   #routes = [];
   #listeners = new Set();
   #currentRoute = null;
-  #handleHashChange = () => this.handleRoute();
-  #handlePopState = () => this.handleRoute();
+  // Browsers fire both `hashchange` and `popstate` for a single hash navigation, and
+  // navigate() also routes synchronously. Event-driven routing is therefore de-duplicated
+  // against the last handled path so listeners only run once per navigation.
+  #handleHashChange = () => this.handleRoute({ force: false });
+  #handlePopState = () => this.handleRoute({ force: false });
 
   constructor(routes = ROUTES) {
     this.#routes = routes;
@@ -49,18 +52,31 @@ export class SimpleRouter {
 
   navigate(path) {
     const targetHash = path === '/' ? '' : `#${path}`;
-    if (window.location.hash !== targetHash) {
+    const hashChanged = window.location.hash !== targetHash;
+    if (hashChanged) {
       if (path === '/') {
         window.history.pushState({}, '', window.location.pathname + window.location.search);
       } else {
+        // Note: Chromium fires `popstate` synchronously here, which may already route.
         window.location.hash = targetHash;
       }
     }
-    this.handleRoute();
+    // Re-navigating to the current path is an explicit request to re-run it (e.g. tapping
+    // "+" while on #/add), so force. Otherwise de-dupe against the popstate that may
+    // already have handled this navigation.
+    this.handleRoute({ force: !hashChanged });
   }
 
-  handleRoute() {
+  /**
+   * Resolve the current hash and notify listeners.
+   * @param {{ force?: boolean }} [options] When `force` is false, does nothing if the
+   *   path is unchanged since the last handled route (used for browser events).
+   */
+  handleRoute({ force = true } = {}) {
     const currentPath = this.getHashPath();
+    if (!force && this.#currentRoute && this.#currentRoute.path === currentPath) {
+      return this.#currentRoute;
+    }
     for (const route of this.#routes) {
       const params = this.#matchRoute(route.path, currentPath);
       if (params !== null) {
