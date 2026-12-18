@@ -7,6 +7,8 @@
 
   <p><i>A reference web application showcasing Copio — capture, enhance, organise, and export multi-page documents 100% in your browser with zero cloud dependencies.</i></p>
 
+  <p><strong>Live App:</strong> <a href="https://documents.copio.dev">https://documents.copio.dev</a></p>
+
   <div>
     <img src="https://img.shields.io/badge/Privacy-100%25%20Local-brightgreen?style=for-the-badge&logo=shield" alt="100% Local Privacy" />
     <img src="https://img.shields.io/badge/Offline-First-blue?style=for-the-badge&logo=pwa" alt="Offline First" />
@@ -134,6 +136,7 @@ copio-documents/
 ## 🚀 Getting Started
 
 ### 📖 Using the Web App
+Try it live at **[https://documents.copio.dev](https://documents.copio.dev)** (hosted on Cloudflare Pages):
 1. **Create a Document**: Click the **+** floating action button and enter a title for your document.
 2. **Add Content**: Tap the capture button to snap photos with your camera, upload images, import PDFs, or create Markdown notes.
 3. **Enhance & Reorder**: Select any page thumbnail to crop, rotate, apply black & white threshold filters, or edit notes. Drag thumbnails to reorder pages.
@@ -227,4 +230,4 @@ Contributions, feature suggestions, and bug reports are welcome! Feel free to op
 
 ## 📄 License
 
-Copio Documents is open-source software licensed under the [MIT License](LICENSE).
+Copio Documents is open-source software licensed under the [GNU Affero General Public License v3.0 (AGPL-3.0)](LICENSE).

@@ -295,6 +295,6 @@ export class CustomCloudStorageAdapter extends StoragePort {
 
 ## Deployment & Feature Branches
 
-- **Main Branch**: `master` is deployed directly to production on Netlify.
-- **Feature Branches & Deploy Previews**: Work on tickets should be pushed to dedicated feature branches (`feature/<name>`) with a GitHub Pull Request. Netlify automatically creates an ephemeral **Deploy Preview** URL (e.g. `https://deploy-preview-<PR_NUMBER>--copio-documents.netlify.app`) for each PR.
+- **Main Branch**: `master` is deployed directly to production on **Cloudflare Pages** at [https://documents.copio.dev](https://documents.copio.dev) via `npm run build:site` (publishing `dist/site/`).
+- **Feature Branches & Deploy Previews**: Work on tickets should be pushed to dedicated feature branches (`feature/<name>`) with a GitHub Pull Request. Cloudflare Pages automatically creates an ephemeral **Deploy Preview** URL (e.g. `https://<branch>.copio-documents.pages.dev`) for each PR.
 

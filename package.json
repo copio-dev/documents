@@ -2,9 +2,11 @@
   "name": "copio-documents",
   "version": "1.0.0",
   "description": "Copio Documents — The Private, Offline-First Document Scanner & Manager.",
+  "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
     "postinstall": "rm -rf vendor/copio-sdk && mkdir -p vendor && cp -r node_modules/@copio/sdk/dist vendor/copio-sdk",
+    "build:site": "npm run postinstall && node scripts/build-site.mjs",
     "lint": "oxlint",
     "test": "web-test-runner test/**/*.test.js --node-resolve",
     "check:ci": "npm run lint && npm test"

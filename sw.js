@@ -1,4 +1,4 @@
-const CACHE_NAME = 'copio-cache-v37'; // bump this on every deploy
+const CACHE_NAME = 'copio-cache-v38'; // bump this on every deploy
 
 // --------------------------------------------------------
 // install: fetch files-to-cache.json & cache all listed files
@@ -58,11 +58,6 @@ self.addEventListener('fetch', (event) => {
 
   // Only handle GET requests originating from same origin
   if (event.request.method !== 'GET' || url.origin !== self.location.origin) {
-    return;
-  }
-
-  // Bypass Netlify internal scripts and telemetry (e.g. /.netlify/scripts/cdp)
-  if (url.pathname.startsWith('/.netlify/')) {
     return;
   }
 
