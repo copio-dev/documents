@@ -152,8 +152,8 @@ copio-documents/
 #### Installation
 ```bash
 # Clone the repository
-git clone https://github.com/edwilliams/copio-documents.git
-cd copio-documents
+git clone https://github.com/copio-dev/documents.git
+cd documents
 
 # Install dependencies (test runner and linter)
 npm install
