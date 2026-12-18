@@ -2,6 +2,3 @@ node_modules
 dist
 vendor/copio-sdk
 .DS_Store
-
-# Local Netlify folder
-.netlify
