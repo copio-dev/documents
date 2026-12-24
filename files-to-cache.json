@@ -70,6 +70,7 @@
   "js/utils/pdf-utils.js",
   "js/utils/utils.js",
   "vendor/copio-sdk/cdn.js",
+  "vendor/copio-sdk/js/lib/copio-filter-worker.js",
   "vendor/copio-sdk/js/lib/scanic-detector.js",
   "vendor/copio-sdk/js/lib/scanic-mlDetector.js",
   "vendor/copio-sdk/js/lib/scanic-ort.wasm.min.js",
